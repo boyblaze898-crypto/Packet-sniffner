@@ -19,6 +19,33 @@ class SnifferApp:
         ttk.Combobox(header, textvariable=self.filt_var, values=["ALL", "TCP", "UDP", "ICMP"],
                      width=10, state='readonly').pack(side=tk.LEFT, padx=5)
 
+        self.start_btn = tk.Button(header, text="START", command=self.start, width=10)
+        self.start_btn.pack(side=tk.LEFT, padx=5)
+
+        self.stop_btn = tk.Button(header, text="STOP", command=self.stop, width=10, state='disabled')
+        self.stop_btn.pack(side=tk.LEFT, padx=5)
+
+        tk.Button(header, text="CLEAR", command=self.clear, width=10).pack(side=tk.LEFT, padx=5)
+
+        footer = tk.Frame(self.root, height=50)
+        footer.pack(side=tk.BOTTOM, fill=tk.X)
+
+        self.status = tk.Label(footer, text="Ready")
+        self.status.pack(side=tk.LEFT, padx=20, pady=10)
+
+        self.stats = tk.Label(footer, text="Packets: 0 | Alerts: 0")
+        self.stats.pack(side=tk.RIGHT, padx=20, pady=10)
+
+    def start(self):
+        self.status.config(text="START clicked")
+
+    def stop(self):
+        self.status.config(text="STOP clicked")
+
+    def clear(self):
+        self.status.config(text="CLEARED")
+        self.stats.config(text="Packets: 0 | Alerts: 0")
+
 if __name__ == "__main__":
     root = tk.Tk()
     app = SnifferApp(root)
