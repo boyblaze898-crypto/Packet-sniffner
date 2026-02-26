@@ -27,6 +27,21 @@ class SnifferApp:
 
         tk.Button(header, text="CLEAR", command=self.clear, width=10).pack(side=tk.LEFT, padx=5)
 
+        main = tk.Frame(self.root)
+        main.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+
+        self.canvas = tk.Canvas(main, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(main, orient="vertical", command=self.canvas.yview)
+
+        self.frame = tk.Frame(self.canvas)
+        self.frame.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+
+        self.canvas.create_window((0, 0), window=self.frame, anchor="nw")
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+
+        self.canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
         footer = tk.Frame(self.root, height=50)
         footer.pack(side=tk.BOTTOM, fill=tk.X)
 
@@ -43,6 +58,8 @@ class SnifferApp:
         self.status.config(text="STOP clicked")
 
     def clear(self):
+        for w in self.frame.winfo_children():
+            w.destroy()
         self.status.config(text="CLEARED")
         self.stats.config(text="Packets: 0 | Alerts: 0")
 
