@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk
+from datetime import datetime
 
 class SnifferApp:
     def __init__(self, root):
@@ -7,6 +8,8 @@ class SnifferApp:
         self.root.title("Packet Sniffer")
         self.root.geometry("1200x750")
         self.local_ip = "127.0.0.1"
+        self.pkt_count = 0
+        self.alert_count = 0
         self.build_ui()
 
     def build_ui(self):
@@ -63,16 +66,32 @@ class SnifferApp:
         self.ip_btn.config(text="Copied!")
         self.root.after(1200, lambda: self.ip_btn.config(text=self.local_ip))
 
+    def add_packet(self, text):
+        card = tk.Frame(self.frame, relief=tk.SOLID, bd=1)
+        card.pack(fill=tk.X, padx=2, pady=2)
+        tk.Label(card, text=text, font=('Courier', 9), anchor='w', justify=tk.LEFT).pack(fill=tk.X, padx=8, pady=6)
+
     def start(self):
-        self.status.config(text="START clicked")
+        self.status.config(text="Running (demo)")
+        self.start_btn.config(state='disabled')
+        self.stop_btn.config(state='normal')
+        self.pkt_count += 1
+        now = datetime.now().strftime('%H:%M:%S')
+        self.add_packet(f"Pkt #{self.pkt_count} | {now} | DEMO")
+        self.stats.config(text=f"Packets: {self.pkt_count} | Alerts: {self.alert_count}")
+        self.canvas.yview_moveto(1)
 
     def stop(self):
-        self.status.config(text="STOP clicked")
+        self.status.config(text="Stopped")
+        self.start_btn.config(state='normal')
+        self.stop_btn.config(state='disabled')
 
     def clear(self):
         for w in self.frame.winfo_children():
             w.destroy()
-        self.status.config(text="CLEARED")
+        self.pkt_count = 0
+        self.alert_count = 0
+        self.status.config(text="Cleared")
         self.stats.config(text="Packets: 0 | Alerts: 0")
 
 if __name__ == "__main__":
