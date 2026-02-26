@@ -6,6 +6,7 @@ class SnifferApp:
         self.root = root
         self.root.title("Packet Sniffer")
         self.root.geometry("1200x750")
+        self.local_ip = "127.0.0.1"
         self.build_ui()
 
     def build_ui(self):
@@ -26,6 +27,11 @@ class SnifferApp:
         self.stop_btn.pack(side=tk.LEFT, padx=5)
 
         tk.Button(header, text="CLEAR", command=self.clear, width=10).pack(side=tk.LEFT, padx=5)
+
+        tk.Label(header, text="Your IP:").pack(side=tk.RIGHT, padx=10)
+        self.ip_btn = tk.Label(header, text=self.local_ip, width=15, padx=8, relief=tk.RAISED, cursor='hand2')
+        self.ip_btn.pack(side=tk.RIGHT, padx=10, pady=10)
+        self.ip_btn.bind("<Button-1>", self.copy_ip)
 
         main = tk.Frame(self.root)
         main.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
@@ -50,6 +56,12 @@ class SnifferApp:
 
         self.stats = tk.Label(footer, text="Packets: 0 | Alerts: 0")
         self.stats.pack(side=tk.RIGHT, padx=20, pady=10)
+
+    def copy_ip(self, event):
+        self.root.clipboard_clear()
+        self.root.clipboard_append(self.local_ip)
+        self.ip_btn.config(text="Copied!")
+        self.root.after(1200, lambda: self.ip_btn.config(text=self.local_ip))
 
     def start(self):
         self.status.config(text="START clicked")
