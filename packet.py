@@ -8,7 +8,10 @@ class SnifferApp:
         self.build_ui()
 
     def build_ui(self):
-        pass
+        header = tk.Frame(self.root, height=70)
+        header.pack(fill=tk.X)
+        title = tk.Label(header, text="Packet Sniffer", font=('Segoe UI', 18, 'bold'))
+        title.pack(side=tk.LEFT, padx=20, pady=15)
 
 if __name__ == "__main__":
     root = tk.Tk()
