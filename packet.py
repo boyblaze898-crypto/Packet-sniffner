@@ -2,6 +2,8 @@ import tkinter as tk
 from tkinter import ttk
 from datetime import datetime
 
+MAX_PACKETS = 80
+
 class SnifferApp:
     def __init__(self, root):
         self.root = root
@@ -11,6 +13,7 @@ class SnifferApp:
         self.local_ip = "127.0.0.1"
         self.pkt_count = 0
         self.alert_count = 0
+        self.packet_count = 0
         self.build_ui()
 
     def build_ui(self):
@@ -62,6 +65,8 @@ class SnifferApp:
         self.canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
+        self.canvas.bind_all("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-1*(e.delta/120)), "units"))
+
         footer = tk.Frame(self.root, bg='#f5f5f5', height=50)
         footer.pack(side=tk.BOTTOM, fill=tk.X)
 
@@ -78,24 +83,59 @@ class SnifferApp:
         self.ip_btn.config(text="✓ Copied!", fg='#4CAF50')
         self.root.after(1500, lambda: self.ip_btn.config(text=old_text, fg='#1e88e5'))
 
-    def add_packet(self, pkt_text, malicious=False):
-        bg = '#ffebee' if malicious else '#e8f5e9'
-        hbg = '#f44336' if malicious else '#4CAF50'
+    def add_packet(self, pkt):
+        bg = '#ffebee' if pkt['mal'] else '#e8f5e9'
+        hbg = '#f44336' if pkt['mal'] else '#4CAF50'
+        text_col = '#d32f2f' if pkt['mal'] else '#2e7d32'
 
         card = tk.Frame(self.frame, bg=bg, relief=tk.SOLID, bd=1)
         card.pack(fill=tk.X, padx=2, pady=2)
 
         hdr = tk.Frame(card, bg=hbg, height=24)
         hdr.pack(fill=tk.X)
-        tk.Label(hdr, text=pkt_text, font=('Arial', 9, 'bold'), fg='white', bg=hbg).pack(side=tk.LEFT, padx=8, pady=3)
+
+        status_text = f"🚨 {pkt['alert']}" if pkt['mal'] else "✓ Normal"
+        lbl_text = f"Pkt #{pkt['num']} | {pkt['time']} | {pkt['proto']} | {status_text}"
+        tk.Label(hdr, text=lbl_text, font=('Arial', 9, 'bold'), fg='white', bg=hbg).pack(side=tk.LEFT, padx=8, pady=3)
+
+        body = tk.Frame(card, bg=bg)
+        body.pack(fill=tk.X, padx=8, pady=4)
+
+        if pkt['proto'] == 'ICMP':
+            info1 = f"📤 FROM: {pkt['src_ip']}  →  📥 TO: {pkt['dst_ip']}"
+        else:
+            info1 = f"📤 FROM: {pkt['src_ip']}:{pkt['src_port']}  →  📥 TO: {pkt['dst_ip']}:{pkt['dst_port']}"
+        tk.Label(body, text=info1, font=('Courier', 8), fg=text_col, bg=bg, justify=tk.LEFT).pack(anchor=tk.W, pady=1)
+
+        if pkt['proto'] == 'TCP':
+            detail = f"Flags: {pkt.get('flags', 'N/A')} | TTL: {pkt.get('ttl', 'N/A')} | Service: {pkt.get('service', 'Unknown')} | Size: {pkt['size']}B"
+        elif pkt['proto'] == 'UDP':
+            detail = f"Service: {pkt.get('service', 'Unknown')} | TTL: {pkt.get('ttl', 'N/A')} | Size: {pkt['size']}B"
+        else:
+            detail = f"Type: {pkt.get('icmp_type', 'N/A')} | Code: {pkt.get('icmp_code', 'N/A')} | TTL: {pkt.get('ttl', 'N/A')} | Size: {pkt['size']}B"
+        tk.Label(body, text=detail, font=('Courier', 8), fg=text_col, bg=bg, justify=tk.LEFT).pack(anchor=tk.W, pady=1)
+
+        self.packet_count += 1
+        if self.packet_count > MAX_PACKETS:
+            children = self.frame.winfo_children()
+            if len(children) > 1:
+                children[0].destroy()
 
     def start(self):
         self.status.config(text="🟢 RUNNING (demo)", fg='#4CAF50')
         self.start_btn.config(state='disabled')
         self.stop_btn.config(state='normal')
+
         self.pkt_count += 1
         now = datetime.now().strftime('%H:%M:%S')
-        self.add_packet(f"Pkt #{self.pkt_count} | {now} | DEMO | ✓ Normal", malicious=False)
+        pkt = {
+            'num': self.pkt_count, 'time': now, 'proto': 'TCP',
+            'src_ip': '192.168.0.10', 'src_port': 51515,
+            'dst_ip': '192.168.0.1', 'dst_port': 80,
+            'size': 64, 'mal': False, 'alert': '',
+            'flags': 'SYN', 'service': 'HTTP', 'ttl': 64
+        }
+        self.add_packet(pkt)
         self.stats.config(text=f"Packets: {self.pkt_count} | Alerts: {self.alert_count}")
         self.canvas.yview_moveto(1)
 
@@ -109,6 +149,7 @@ class SnifferApp:
             w.destroy()
         self.pkt_count = 0
         self.alert_count = 0
+        self.packet_count = 0
         self.stats.config(text="Packets: 0 | Alerts: 0")
         self.status.config(text="Ready", fg='#333')
 
