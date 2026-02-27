@@ -86,6 +86,22 @@ class Detector:
                 return True
         return False
 
+def sniff(callback, filt, stop):
+    callback(('init', '127.0.0.1'))
+    pkt_num = 0
+    while not stop.is_set():
+        pkt_num += 1
+        now = datetime.now().strftime('%H:%M:%S')
+        pkt = {
+            'num': pkt_num, 'time': now, 'proto': 'TCP',
+            'src_ip': '192.168.0.10', 'src_port': 51515,
+            'dst_ip': '192.168.0.1', 'dst_port': 80,
+            'size': 64, 'mal': False, 'alert': '',
+            'flags': 'SYN', 'service': 'HTTP', 'ttl': 64
+        }
+        callback(('packet', pkt))
+        time.sleep(0.6)
+
 class SnifferApp:
     def __init__(self, root):
         self.root = root
@@ -93,6 +109,8 @@ class SnifferApp:
         self.root.geometry("1200x750")
         self.root.configure(bg='white')
 
+        self.stop_event = threading.Event()
+        self.thread = None
         self.pkt_count = 0
         self.alert_count = 0
         self.local_ip = "127.0.0.1"
@@ -185,45 +203,58 @@ class SnifferApp:
         body = tk.Frame(card, bg=bg)
         body.pack(fill=tk.X, padx=8, pady=4)
 
-        if pkt['proto'] == 'ICMP':
-            info1 = f"📤 FROM: {pkt['src_ip']}  →  📥 TO: {pkt['dst_ip']}"
-        else:
-            info1 = f"📤 FROM: {pkt['src_ip']}:{pkt['src_port']}  →  📥 TO: {pkt['dst_ip']}:{pkt['dst_port']}"
+        info1 = f"📤 FROM: {pkt['src_ip']}:{pkt['src_port']}  →  📥 TO: {pkt['dst_ip']}:{pkt['dst_port']}"
         tk.Label(body, text=info1, font=('Courier', 8), fg=text_col, bg=bg, justify=tk.LEFT).pack(anchor=tk.W, pady=1)
 
-        if pkt['proto'] == 'TCP':
-            detail = f"Flags: {pkt.get('flags', 'N/A')} | TTL: {pkt.get('ttl', 'N/A')} | Service: {pkt.get('service', 'Unknown')} | Size: {pkt['size']}B"
-        elif pkt['proto'] == 'UDP':
-            detail = f"Service: {pkt.get('service', 'Unknown')} | TTL: {pkt.get('ttl', 'N/A')} | Size: {pkt['size']}B"
-        else:
-            detail = f"Type: {pkt.get('icmp_type', 'N/A')} | Code: {pkt.get('icmp_code', 'N/A')} | TTL: {pkt.get('ttl', 'N/A')} | Size: {pkt['size']}B"
+        detail = f"Flags: {pkt.get('flags', 'N/A')} | TTL: {pkt.get('ttl', 'N/A')} | Service: {pkt.get('service', 'Unknown')} | Size: {pkt['size']}B"
         tk.Label(body, text=detail, font=('Courier', 8), fg=text_col, bg=bg, justify=tk.LEFT).pack(anchor=tk.W, pady=1)
 
+        self.packet_count += 1
         if self.packet_count > MAX_PACKETS:
             children = self.frame.winfo_children()
             if len(children) > 1:
                 children[0].destroy()
 
+    def callback(self, data):
+        msg_type, content = data
+        if msg_type == 'init':
+            self.local_ip = content
+            self.ip_btn.config(text=content)
+            self.status.config(text=f"Sniffing on {content}")
+        elif msg_type == 'packet':
+            self.pkt_count += 1
+            if content.get('mal'):
+                self.alert_count += 1
+            self.root.after(0, lambda: self.add_packet(content))
+            self.root.after(0, lambda: self.stats.config(text=f"Packets: {self.pkt_count} | Alerts: {self.alert_count}"))
+            self.root.after(0, lambda: self.canvas.yview_moveto(1))
+        elif msg_type == 'error':
+            self.status.config(text=f"ERROR: {content}", fg='#f44336')
+
     def start(self):
-        self.status.config(text="🟢 RUNNING (demo)", fg='#4CAF50')
+        if self.thread and self.thread.is_alive():
+            return
+        self.stop_event.clear()
+        self.pkt_count = 0
+        self.alert_count = 0
+        self.packet_count = 0
+        ATTACK_IPS.clear()
+        for w in self.frame.winfo_children():
+            w.destroy()
+
+        self.thread = threading.Thread(
+            target=sniff,
+            args=(self.callback, self.filt_var.get(), self.stop_event),
+            daemon=True
+        )
+        self.thread.start()
+
         self.start_btn.config(state='disabled')
         self.stop_btn.config(state='normal')
-
-        self.pkt_count += 1
-        now = datetime.now().strftime('%H:%M:%S')
-        pkt = {
-            'num': self.pkt_count, 'time': now, 'proto': 'TCP',
-            'src_ip': '192.168.0.10', 'src_port': 51515,
-            'dst_ip': '192.168.0.1', 'dst_port': 80,
-            'size': 64, 'mal': False, 'alert': '',
-            'flags': 'SYN', 'service': 'HTTP', 'ttl': 64
-        }
-        self.packet_count += 1
-        self.add_packet(pkt)
-        self.stats.config(text=f"Packets: {self.pkt_count} | Alerts: {self.alert_count}")
-        self.canvas.yview_moveto(1)
+        self.status.config(text="🟢 SNIFFING...", fg='#4CAF50')
 
     def stop(self):
+        self.stop_event.set()
         self.start_btn.config(state='normal')
         self.stop_btn.config(state='disabled')
         self.status.config(text="🔴 STOPPED", fg='#f44336')
@@ -240,4 +271,5 @@ class SnifferApp:
 if __name__ == "__main__":
     root = tk.Tk()
     app = SnifferApp(root)
+    root.protocol("WM_DELETE_WINDOW", lambda: (app.stop_event.set(), root.quit()))
     root.mainloop()
