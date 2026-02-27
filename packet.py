@@ -1,8 +1,51 @@
 import tkinter as tk
 from tkinter import ttk
+import struct
 from datetime import datetime
 
 MAX_PACKETS = 80
+
+def parse_ip(data):
+    try:
+        version_len = data[0]
+        header_len = (version_len & 15) * 4
+        ttl, proto, src, dst = struct.unpack('! 8x B B 2x 4s 4s', data[:20])
+        return proto, '.'.join(map(str, src)), '.'.join(map(str, dst)), ttl, data[header_len:]
+    except:
+        return None, None, None, None, None
+
+def parse_tcp(data):
+    try:
+        if len(data) < 14:
+            return None, None, None, None
+        src_port, dst_port, seq, ack, offset = struct.unpack('! H H L L H', data[:14])
+        flags_byte = offset & 0xFF
+        syn = (flags_byte >> 1) & 1
+        ack_flag = (flags_byte >> 4) & 1
+        rst = (flags_byte >> 2) & 1
+        fin = flags_byte & 1
+        psh = (flags_byte >> 3) & 1
+        return src_port, dst_port, {'SYN': syn, 'ACK': ack_flag, 'RST': rst, 'FIN': fin, 'PSH': psh}, len(data)
+    except:
+        return None, None, None, None
+
+def parse_udp(data):
+    try:
+        if len(data) < 8:
+            return None, None, None
+        src_port, dst_port, length = struct.unpack('! H H H', data[:6])
+        return src_port, dst_port, length
+    except:
+        return None, None, None
+
+def parse_icmp(data):
+    try:
+        if len(data) < 2:
+            return None, None
+        icmp_type, code = struct.unpack('! B B', data[:2])
+        return icmp_type, code
+    except:
+        return None, None
 
 class SnifferApp:
     def __init__(self, root):
